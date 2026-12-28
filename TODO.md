@@ -21,6 +21,8 @@ Things that are waiting for a decision or that were put off on purpose.
 
 ## Put off (minor)
 
+- [ ] Go to a row number, or search a value and jump to its row in the Preview, so rows outside
+      Head/Tail can be reached without drawing thousands of them. Added 2026-10-12.
 - [ ] Detect the real header row in messy sheets (title and note rows above the header, like Census
       tables), so `Unnamed: 1 ... 7` become the real names and most columns turn numeric. Parked
       2026-10-12 until other work is done.

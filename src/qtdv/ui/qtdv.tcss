@@ -22,7 +22,12 @@ ConfirmLargeFile { align: center middle; }
 #dialog { width: 50; height: auto; padding: 1 2; border: thick $warning; background: $surface; }
 
 ColumnPicker { align: center middle; }
-#picker { width: 60; height: 70%; padding: 1 2; border: thick $primary; background: $surface; }
+#picker { width: 60; height: 80%; padding: 1 2; border: thick $primary; background: $surface; }
+#picker SelectionList { height: 1fr; }
+#picker-rows { height: auto; }
+#picker-rows Label { padding: 1 1 0 0; }
+#picker-rows Input { width: 12; margin-right: 2; }
+#picker-error { height: 1; }
 
 /* Narrow window (few columns): the Profile hides. The right-hand column stays only while a workbook is open,
    so its Sheets / Tables list can still be used. i shows the Profile full screen. */

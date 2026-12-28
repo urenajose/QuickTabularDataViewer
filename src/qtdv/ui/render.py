@@ -38,8 +38,10 @@ def render_preview(preview: Preview) -> Group:
     (not the table title) so it never wraps inside a narrow table.
     """
     summary = f"{preview.total_rows:,} rows × {preview.total_cols:,} columns"
-    if preview.hidden_cols:
-        summary += f" · {preview.hidden_cols:,} not shown"
+    if preview.shown_rows == preview.total_rows and preview.shown_cols == preview.total_cols:
+        summary += " · showing all"
+    else:
+        summary += f" · showing {preview.shown_rows:,} rows × {preview.shown_cols:,} columns"
     table = Table(header_style="bold cyan", row_styles=["", STRIPE])
     names = list(preview.head.columns)
     if not names:  # Rich prints nothing for a table with no columns

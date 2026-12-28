@@ -99,3 +99,18 @@ def test_preview_summary_line_tells_how_to_open_the_file():
     out = text_of(render_preview(build_preview(pd.DataFrame({"n": [1, 2]}))))
     first_line = out.splitlines()[0]
     assert "2 rows × 1 columns" in first_line and "o: open in default program" in first_line
+
+
+def first_line_of(df, **kwargs):
+    return text_of(render_preview(build_preview(df, **kwargs))).splitlines()[0]
+
+
+def test_summary_says_how_many_rows_and_columns_are_shown():
+    line = first_line_of(pd.DataFrame({f"c{i}": range(100) for i in range(12)}), n_rows=5, tail_rows=3)
+    assert "100 rows × 12 columns" in line and "showing 8 rows × 10 columns" in line
+
+
+def test_summary_says_showing_all_when_nothing_is_left_out():
+    assert "showing all" in first_line_of(pd.DataFrame({"n": range(48)}), n_rows=48)
+    assert "showing" in first_line_of(pd.DataFrame({"n": range(48)}))  # 10 + 10 of 48
+    assert "showing all" not in first_line_of(pd.DataFrame({"n": range(48)}))

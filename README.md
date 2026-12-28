@@ -83,7 +83,7 @@ so on. The selected file's full path and level also show in the header.
 | `/` | Go to the search box (name contains the text, any case) |
 | `t` | Cycle the file type filter: all, csv, tsv, xlsx, xls, ods |
 | `d` | Go to the date boxes (`From` and `To`, as `YYYY-MM-DD`) |
-| `c` | Choose which columns to show in the preview (Space = toggle, Enter = apply) |
+| `c` | Columns / Rows menu: choose the columns to show (Space = toggle) and how many Head and Tail rows (a number, or `max` = up to 1,000). Tab moves between the boxes, Enter applies. Rows go back to 10 + 10 when another file or sheet is opened |
 | `p` | (Footer: `Preview / File`) In a short window (under 28 rows) the Preview is hidden; `p` switches between the Preview (full screen) and the other panels. Picking a file in a short window opens the Preview by itself. A tall window shows the Preview all the time, however narrow it is. |
 | `i` | In a narrow window (under 100 columns) the Profile is hidden and Files use the room; `i` shows the Profile full screen and toggles back. Sheets / Tables stays on screen while a workbook is open. A wide window shows the Profile all the time, however short it is. |
 | `g` / `G` | Jump to the next / previous panel: Files, Profile, Sheets / Tables, Preview. The panel with focus shows a `▸` in its title. Sheets / Tables is skipped when it is hidden. |

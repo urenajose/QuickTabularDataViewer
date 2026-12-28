@@ -10,6 +10,16 @@ Format: https://keepachangelog.com/en/1.0.0/
 - The `describe()` table and `Profile.describe`. The Profile panel keeps the row
   and column counts and the per-column type, null count and unique count.
 
+### Added
+
+- The `c` menu is now Columns / Rows. Under the column list are Head and Tail boxes (they start with
+  the current numbers). Each takes a whole number or `max` (as many rows as the 1,000-row limit
+  allows). Head + Tail can be at most 1,000. A wrong entry keeps the menu open with a red message.
+  If Head + Tail reach the whole table, every row is shown once, with no divider.
+- The Preview summary line says how many rows and columns are on screen: `48 rows × 8 columns ·
+  showing 20 rows × 8 columns`, or `showing all`. It replaces the old `N not shown` text.
+- The row numbers go back to 10 + 10 when another file or sheet is opened, like the column choice.
+
 ### Changed
 
 - The Profile panel no longer shows a bare `object` type. A column that pandas stores as `object`

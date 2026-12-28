@@ -1,7 +1,8 @@
 import numpy as np
 import pandas as pd
+import pytest
 
-from qtdv.profiler import build_preview, profile
+from qtdv.profiler import MAX_PREVIEW_ROWS, build_preview, profile, resolve_row_counts
 
 
 def frame(rows, cols):
@@ -99,3 +100,67 @@ def test_object_column_with_dates_and_text_is_mixed():
 def test_object_column_with_unknown_objects_is_plain_mixed():
     assert dtype_of(["a", (1, 2)]) == "mixed"
     assert dtype_of([(1, 2), (3, 4)]) == "mixed"
+
+
+# ---- Head / Tail row counts ------------------------------------------------------------------------
+
+
+def test_head_and_tail_counts_are_set_separately():
+    p = build_preview(frame(100, 2), n_rows=3, tail_rows=7)
+    assert p.head["c0"].tolist() == [0, 1, 2]
+    assert p.tail["c0"].tolist() == list(range(93, 100))
+    assert p.shown_rows == 10
+
+
+def test_tail_defaults_to_the_head_count():
+    p = build_preview(frame(100, 2), n_rows=4)
+    assert len(p.head) == 4 and len(p.tail) == 4
+
+
+def test_head_and_tail_that_cover_the_table_show_each_row_once():
+    p = build_preview(frame(48, 2), n_rows=30, tail_rows=30)
+    assert len(p.head) == 48 and p.tail.empty
+    assert p.shown_rows == 48
+
+
+def test_head_and_tail_equal_to_total_show_everything():
+    p = build_preview(frame(48, 2), n_rows=24, tail_rows=24)
+    assert len(p.head) == 48 and p.tail.empty
+
+
+def test_zero_tail_shows_only_the_head():
+    p = build_preview(frame(100, 2), n_rows=5, tail_rows=0)
+    assert len(p.head) == 5 and p.tail.empty
+
+
+def test_zero_head_shows_only_the_tail():
+    p = build_preview(frame(100, 2), n_rows=0, tail_rows=5)
+    assert p.head.empty and p.tail["c0"].tolist() == list(range(95, 100))
+
+
+def test_shown_columns_are_counted():
+    assert build_preview(frame(3, 20)).shown_cols == 10
+    assert build_preview(frame(3, 4)).shown_cols == 4
+
+
+def test_preview_never_draws_more_than_the_row_limit():
+    p = build_preview(frame(5000, 2), n_rows=900, tail_rows=900)
+    assert p.shown_rows == MAX_PREVIEW_ROWS
+    assert p.head["c0"].tolist() == list(range(900))  # the head is kept whole, the tail is cut
+
+
+def test_row_counts_numbers():
+    assert resolve_row_counts("5", "7") == (5, 7)
+    assert resolve_row_counts(" 12 ", "0") == (12, 0)
+
+
+def test_row_counts_max_takes_the_rest_of_the_limit():
+    assert resolve_row_counts("max", "10") == (MAX_PREVIEW_ROWS - 10, 10)
+    assert resolve_row_counts("10", "MAX") == (10, MAX_PREVIEW_ROWS - 10)
+    assert resolve_row_counts("max", "max") == (MAX_PREVIEW_ROWS // 2, MAX_PREVIEW_ROWS // 2)
+
+
+def test_row_counts_reject_bad_input():
+    for head, tail in [("", "5"), ("5", ""), ("abc", "5"), ("-1", "5"), ("1.5", "5"), ("0", "0"), ("600", "600")]:
+        with pytest.raises(ValueError):
+            resolve_row_counts(head, tail)
