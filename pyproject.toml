@@ -3,14 +3,15 @@ name = "qtdv"
 version = "0.1.0"
 description = "Quick Tabular Data Viewer - browse and profile CSV, Excel and LibreOffice Calc files in the terminal"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "odfpy>=1.4.1",
     "openpyxl>=3.1.5",
-    "pandas>=3.0.6",
+    "pandas>=3.0.6,<4",
     "rich>=15.0.0",
     "textual>=8.2.8",
-    "textual-dev>=1.8.0",
     "xlrd>=2.0.2",
 ]
 
@@ -30,4 +31,26 @@ testpaths = ["tests"]
 [dependency-groups]
 dev = [
     "pytest>=9.1.1",
+    "textual-dev>=1.8.0",
 ]
+
+# ---------------------------------------------------------------- portable builds (BeeWare Briefcase)
+# Run the scripts in packaging/ instead of calling briefcase directly. See packaging/README.md.
+[tool.briefcase]
+project_name = "qtdv"
+bundle = "io.github.urenajose"
+
+[tool.briefcase.app.qtdv]
+formal_name = "qtdv"
+sources = ["src/qtdv"]
+console_app = true
+# odfpy is published only as source code, and Briefcase accepts only ready-made wheels unless told otherwise.
+requirement_installer_args = ["--no-binary", "odfpy"]
+cleanup_paths = ["**/working_version_tested.*"]
+
+[tool.briefcase.app.qtdv.linux.appimage]
+manylinux = "manylinux_2_28"
+# The AppImage templates of Briefcase 0.4.5 to 0.4.8 fail with "no attribute 'host_arch'". v0.4.4 works.
+# support_revision keeps the bundled Python current; it is for Python 3.13 only.
+template_branch = "v0.4.4"
+support_revision = "3.13.18+20261110"

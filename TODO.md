@@ -31,7 +31,7 @@ Things that are waiting for a decision or that were put off on purpose.
 - [ ] A semicolon-delimited CSV loads as one column.
 - [ ] An `.ods` file is parsed twice (once for the sheet list, once for the data).
 - [ ] ZIP codes in `.xlsx` files lose their leading zeros (Excel stores them as numbers).
-- [ ] `textual-dev` is a runtime dependency; it should be a development one.
+- [x] DONE 2026-12-28: `textual-dev` is a development dependency.
 - [ ] `.ods` sheets show no row and column sizes in the Sheets / Tables panel.
 - [ ] Profile rows are not shaded (left off on purpose; add only if asked).
 

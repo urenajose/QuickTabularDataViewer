@@ -12,6 +12,10 @@ Format: https://keepachangelog.com/en/1.0.0/
 
 ### Added
 
+- Portable builds that need no installation: a Windows ZIP, a Linux `.tar.gz` and a Linux AppImage, made with
+  BeeWare Briefcase. See `packaging/README.md`.
+- `qtdv --version`, and `python -m qtdv`.
+- `docs/pseudocode.html`: how qtdv works, in plain steps.
 - The `c` menu is now Columns / Rows. Under the column list are Head and Tail boxes (they start with
   the current numbers). Each takes a whole number or `max` (as many rows as the 1,000-row limit
   allows). Head + Tail can be at most 1,000. A wrong entry keeps the menu open with a red message.
@@ -22,6 +26,9 @@ Format: https://keepachangelog.com/en/1.0.0/
 
 ### Changed
 
+- CSV columns with a plus sign (`+15551234`) or codes such as `12E4` stay text. They used to become `15551234`
+  and `120000`.
+- `textual-dev` is now a development dependency, and pandas is limited to versions before 4.
 - The Profile panel no longer shows a bare `object` type. A column that pandas stores as `object`
   now says what it holds: `text`, `number`, `date`, `bool`, `empty`, `mixed (text+number)`,
   `mixed (text+date)`, or plain `mixed`. Typed columns (`int64`, `float64`, `str`, ...) are unchanged.
@@ -69,6 +76,14 @@ Format: https://keepachangelog.com/en/1.0.0/
 
 ### Fixed
 
+- CSV and TSV files with extra fields in a row did not open with pandas 3.1 or later.
+- UTF-16 text files (Excel's "Unicode Text") were shown as garbage.
+- Leading zeros were lost after a minus sign or a space (`-0123`).
+- The totals row of an Excel Table was counted as data.
+- An Excel Table without a header row lost its first row.
+- A workbook whose first tab is a chart did not open on its first sheet of data.
+- A CSV with a value over 131,072 characters and a row with extra fields did not open.
+- `o` in the portable Linux build no longer passes qtdv's own libraries to the program it opens.
 - A CSV whose first data row (or every row) had more fields than the header lost the extra values
   without any warning. It now gets the same warning as any other bad row.
 - After shrinking the window, the Preview and Profile stayed hidden when the window was made big

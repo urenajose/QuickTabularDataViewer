@@ -8,6 +8,7 @@ understand it without reading the others.
 | File | Job | Uses |
 |------|-----|------|
 | `cli.py` | Reads the command line (`qtdv [folder] [-r DEPTH]`) and starts the app. | the app |
+| `__main__.py` | Lets `python -m qtdv` and the portable builds start the app. | `cli.py` |
 | `scanner.py` | Finds table files in a folder down to the chosen depth, and filters them by name, type and modified date. It never opens a file. | nothing else |
 | `loader.py` | **The only file that reads data files.** Lists sheets and named Tables, loads a table into a pandas DataFrame, and knows the 50 MB limit. | pandas, openpyxl, odfpy, xlrd |
 | `opener.py` | Opens a file in the operating system's default program (Windows, macOS, Linux). Used by the `o` key. | the standard library only |

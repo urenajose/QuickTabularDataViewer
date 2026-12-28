@@ -8,3 +8,6 @@
 *.xls  binary
 *.ods  binary
 *.png  binary
+
+# Linux scripts must keep LF line endings to run.
+*.sh text eol=lf

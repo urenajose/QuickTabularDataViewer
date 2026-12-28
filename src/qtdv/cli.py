@@ -6,6 +6,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from qtdv import __version__
 from qtdv.scanner import ALL_LEVELS
 
 
@@ -27,6 +28,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         prog="qtdv",
         description="Browse and profile CSV, Excel and LibreOffice Calc files in the terminal.",
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("folder", nargs="?", default=".", help="folder to scan (default: current folder)")
     parser.add_argument(
         "-r",

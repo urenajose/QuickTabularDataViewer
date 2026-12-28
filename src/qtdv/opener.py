@@ -41,10 +41,29 @@ def open_in_default_program(path: Path | str) -> None:
 
 def _launch(command: list[str]) -> None:
     """Start a helper program without a shell and without tying it to the terminal."""
+    env = _environment_for_other_programs()
     subprocess.Popen(  # noqa: S603 - a list of arguments, never a shell string
         command,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         start_new_session=True,
+        env=env,
     )
+
+
+def _environment_for_other_programs() -> dict[str, str]:
+    """The environment without the entries the portable Linux build added for itself.
+
+    Its launcher points ``PYTHONPATH`` at the bundled libraries. LibreOffice, for example, also uses
+    Python and must not load them.
+    """
+    env = dict(os.environ)
+    bundle = env.pop("APPDIR", None)
+    if bundle and "PYTHONPATH" in env:
+        kept = [entry for entry in env["PYTHONPATH"].split(":") if not entry.startswith(f"{bundle}/")]
+        if kept:
+            env["PYTHONPATH"] = ":".join(kept)
+        else:
+            del env["PYTHONPATH"]
+    return env

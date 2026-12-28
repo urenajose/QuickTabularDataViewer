@@ -92,3 +92,43 @@ def test_xlsx_sheet_with_one_cell_and_special_characters(tmp_path):  # review #3
     assert sheets["R&D <1>"].tables == ("R_D",)
     assert (sheets["One"].rows, sheets["One"].cols) == (1, 1)
     assert load_table(path, sheet="R&D <1>", table="R_D").shape == (1, 2)
+
+
+def _book_with_table(path, rows, ref, **counts):
+    from openpyxl import Workbook
+    from openpyxl.worksheet.table import Table
+
+    book = Workbook()
+    for row in rows:
+        book.active.append(row)
+    table = Table(displayName="T", ref=ref)
+    for name, value in counts.items():
+        setattr(table, name, value)
+    if counts.get("headerRowCount") == 0:
+        table._initialise_columns()
+    book.active.add_table(table)
+    book.save(path)
+    return path
+
+
+def test_the_totals_row_of_a_table_is_not_data(tmp_path):
+    path = _book_with_table(tmp_path / "t.xlsx", [["a", "b"], [1, 2], [3, 4], ["Total", 6]], "A1:B4", totalsRowCount=1)
+    assert load_table(path, "Sheet", "T").values.tolist() == [[1, 2], [3, 4]]
+
+
+def test_a_table_without_a_header_row_keeps_its_first_row(tmp_path):
+    path = _book_with_table(tmp_path / "t.xlsx", [[1, "x"], [2, "y"]], "A1:B2", headerRowCount=0)
+    df = load_table(path, "Sheet", "T")
+    assert df.columns.tolist() == ["Column1", "Column2"]
+    assert df.values.tolist() == [[1, "x"], [2, "y"]]
+
+
+def test_chart_tabs_are_not_listed(tmp_path):
+    from openpyxl import Workbook
+    from openpyxl.chart import BarChart
+
+    book = Workbook()
+    book.active.append(["a"])
+    book.create_chartsheet("Chart", 0).add_chart(BarChart())
+    book.save(tmp_path / "c.xlsx")
+    assert [sheet.name for sheet in list_sheets(tmp_path / "c.xlsx")] == ["Sheet"]

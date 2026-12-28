@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>qtdv pseudocode</title>
+<meta name="claude:search" content="Plain-English pseudocode for qtdv, a terminal viewer for CSV, Excel and LibreOffice files. Follows one file from the command line to the screen, then shows how the portable Windows and Linux builds are made. Laid out like a metro map, with a station for each step and a Copy button on each block.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#101114,#f1f2f4);--soft:light-dark(#f3f4f6,#1a1f27);--red:light-dark(#e6261f,#ff5a50);--blue:light-dark(#0a5cff,#6b9dff);--amber:#ffb400;--green:light-dark(#00a05a,#2fc983)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+header,main,footer{max-width:1080px;margin:auto;padding-inline:max(5vw,16px)}
+header{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:center;padding-block:40px 24px}
+h1{font-size:clamp(34px,5.4vw,52px);line-height:1.05;margin:0 0 16px;font-weight:800;text-wrap:balance}
+h2{font-size:25px;line-height:1.2;margin:0 0 6px;font-weight:800}
+p{margin:0 0 14px;max-width:66ch}
+svg{width:100%;max-width:440px;display:block;justify-self:center}
+svg text{font:600 15px Figtree,system-ui,sans-serif;fill:var(--ink)}
+svg path{fill:none;stroke-width:11;stroke-linejoin:round;stroke-linecap:round}
+svg circle{fill:var(--bg);stroke:var(--ink);stroke-width:4}
+section{position:relative;padding:0 0 44px 46px}
+section::before{content:"";position:absolute;left:10px;top:14px;bottom:-14px;width:11px;background:var(--line)}
+section:last-child::before{bottom:44px}
+section::after{content:"";position:absolute;left:3px;top:4px;width:25px;height:25px;border-radius:50%;background:var(--bg);border:4px solid var(--ink)}
+.box{position:relative;background:var(--soft);border-radius:10px}
+pre{margin:0;padding:18px 18px 20px;overflow-x:auto;font:14.5px/1.65 ui-monospace,Consolas,Menlo,monospace}
+pre b{color:var(--blue)}pre i{font-style:normal;opacity:.72}
+button{position:absolute;right:6px;top:6px;min-height:44px;padding:0 14px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);font:600 14px Figtree,system-ui,sans-serif;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.box pre{padding-top:58px}
+small{font-size:14px;display:block;margin-bottom:12px}
+code{font-family:ui-monospace,Consolas,Menlo,monospace;overflow-wrap:anywhere}
+footer{padding-block:0 48px}
+@media(max-width:640px){header{grid-template-columns:minmax(0,1fr)}section{padding-left:40px}pre{font-size:13px}}
+</style>
+</head>
+<body>
+<header>
+<div>
+<h1>How qtdv works, in plain steps</h1>
+<p>qtdv lists the table files in a folder, reads the one you pick, and shows a preview and a summary. It never changes your files.</p>
+<p>Follow the line down to see each step. CSV and workbook files take different tracks when they are read, then join again.</p>
+</div>
+<svg viewBox="0 0 360 400" role="img" aria-label="Route map: Start, Find files, Pick a file, then a CSV track or a workbook track, then Summarize and Show">
+<path d="M70 30V130L130 190V230L70 290" style="stroke:var(--blue)"/>
+<path d="M70 130V290" style="stroke:var(--amber)"/>
+<path d="M70 30V130" style="stroke:var(--red)"/>
+<path d="M70 290V370" style="stroke:var(--green)"/>
+<circle cx="70" cy="30" r="11"/><circle cx="70" cy="80" r="11"/><circle cx="70" cy="130" r="11"/><circle cx="70" cy="210" r="11"/><circle cx="130" cy="210" r="11"/><circle cx="70" cy="290" r="11"/><circle cx="70" cy="370" r="11"/>
+<text x="94" y="35">Start</text><text x="94" y="85">Find files</text><text x="94" y="135">Pick a file</text>
+<text x="12" y="215">CSV</text><text x="154" y="215">Workbook</text><text x="94" y="295">Summarize</text><text x="94" y="375">Show it</text>
+</svg>
+</header>
+<main>
+<section style="--line:var(--red)"><h2>Start</h2><small><code>cli.py</code></small>
+<div class="box"><pre>READ the folder (default: the current one) and the depth from the command line
+IF --version was typed: PRINT the version, STOP
+IF the folder does not exist: PRINT "not a folder", STOP with code 2
+OPEN the app on that folder</pre></div></section>
+
+<section style="--line:var(--red)"><h2>Find files</h2><small><code>scanner.py</code> looks only at names, sizes and dates</small>
+<div class="box"><pre>FUNCTION walk(folder, level)
+    IF this real folder was already visited: RETURN   <i># a link that loops back</i>
+    FOR EACH entry, sorted by name
+        IF it is a folder: IF level &lt; depth: walk(entry, level + 1)
+        ELSE IF it is csv, tsv, xlsx, xlsm, xls or ods, and not a "~$" lock file
+            REMEMBER its path, level, size and modified date
+    SKIP anything that cannot be read
+
+FILTER the list by name, type and date range as you type   <i># no disk access</i></pre></div></section>
+
+<section style="--line:var(--red)"><h2>Pick a file</h2><small><code>ui/app.py</code></small>
+<div class="box"><pre>WHEN Enter is pressed on a file
+    IF it is over 50 MB: ASK "Load anyway?", STOP if the answer is no
+    ticket = ticket + 1                      <i># marks this as the newest request</i>
+    SHOW "Loading..."
+    IN THE BACKGROUND: list the sheets, then read the first one
+    WHEN the result arrives
+        IF its ticket is old: THROW IT AWAY   <i># you already picked another file</i>
+        ELSE: SHOW it</pre></div></section>
+
+<section style="--line:var(--amber)"><h2>Read a CSV or TSV</h2><small><code>loader.py</code></small>
+<div class="box"><pre>IF the file starts with a UTF-16 mark: USE UTF-16
+OTHERWISE TRY UTF-8, then Windows-1252, then Latin-1
+READ every column as text
+IF some rows have more fields than the header
+    CUT each long row to the header's width
+    NOTE its line number (list the first 10, then give the total)
+
+FOR EACH column
+    IF any value looks like a code: KEEP text   <i># 00123, +1555, 12E4</i>
+    IF any value has 16 or more digits: KEEP text   <i># long IDs</i>
+    IF every value is a number: CONVERT to numbers</pre></div></section>
+
+<section style="--line:var(--blue)"><h2>Read a workbook</h2><small><code>loader.py</code></small>
+<div class="box"><pre>IF xlsx or xlsm
+    READ sheet names, sizes and named Tables from inside the zip   <i># fast, no cells</i>
+    SKIP tabs that hold only a chart
+IF xls: LIST sheet names and sizes
+IF ods: LIST sheet names only
+
+LOAD the chosen sheet, or only the data rows of the chosen Table
+IF the file is locked or has a password: SHOW a clear message
+MAKE every column name filled in and unique</pre></div></section>
+
+<section style="--line:var(--green)"><h2>Summarize</h2><small><code>profiler.py</code></small>
+<div class="box"><pre>FOR EACH column
+    COUNT empty cells and different values
+    NAME its type; for a mixed column, say what is inside: "mixed (text+number)"
+
+PREVIEW = the first 10 and last 10 rows   <i># you can change this, up to 1,000 rows</i>
+IF there are too many columns to fit: KEEP the first few and last few</pre></div></section>
+
+<section style="--line:var(--green)"><h2>Show it</h2><small><code>ui/render.py</code>, <code>ui/app.py</code> and <code>opener.py</code></small>
+<div class="box"><pre>DRAW the preview, with "…" for hidden columns and "⋮" for hidden rows
+DRAW the profile: column, type, empty cells, different values
+IF the window is narrow: HIDE the profile    <i># press i to see it</i>
+IF the window is short: HIDE the preview     <i># press p to see it</i>
+
+WHEN o is pressed
+    IF running from the portable Linux build: REMOVE qtdv's own settings first
+    ASK the system to open the file in its default program</pre></div></section>
+
+<section style="--line:var(--ink)"><h2>Build the portable files</h2><small><code>packaging/</code>, using BeeWare Briefcase</small>
+<div class="box"><pre>COPY the project to a clean temporary folder
+LET Briefcase bundle Python, the libraries and qtdv
+REMOVE backup files from the bundle
+
+ON WINDOWS: PACK a zip with qtdv.exe inside
+ON LINUX:   PACK an AppImage, and a tar.gz of the same files
+
+UNPACK the result somewhere else and TEST it
+    CHECK --help, --version and a bad folder
+    LOAD every sample file, then drive the real screens
+IF any test fails: STOP, ship nothing
+WRITE SHA-256 checksums</pre></div></section>
+</main>
+<footer><p>This page describes the logic, not the exact code. File names are inside <code>src/qtdv/</code> unless shown otherwise.</p></footer>
+<script>
+{
+  for (const pre of document.querySelectorAll('pre')) {
+    const text = pre.textContent;
+    pre.innerHTML = pre.innerHTML.replace(/\b[A-Z]{2,}\b(?![^<]*>)/g, w => /^(CSV|TSV|ZIP|MB|UTF|SHA)$/.test(w) ? w : `<b>${w}</b>`);
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; }
+      catch { b.textContent = 'Select the text to copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+    pre.after(b);
+  }
+}
+</script>
+</body>
+</html>

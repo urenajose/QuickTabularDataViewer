@@ -69,3 +69,18 @@ def test_a_launcher_failure_becomes_an_open_error(book, monkeypatch):
     monkeypatch.setattr(opener.subprocess, "Popen", broken)
     with pytest.raises(OpenError, match="no handler"):
         open_in_default_program(book)
+
+
+def test_portable_linux_build_does_not_leak_its_libraries(book, monkeypatch):
+    popen = Launched()
+    monkeypatch.setattr(opener.sys, "platform", "linux")
+    monkeypatch.setattr(opener.shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(opener.subprocess, "Popen", popen)
+    monkeypatch.setenv("APPDIR", "/tmp/.mount_qtdv")
+    monkeypatch.setenv("PYTHONPATH", "/tmp/.mount_qtdv/usr/app:/tmp/.mount_qtdv/usr/app_packages:/home/me/lib")
+    open_in_default_program(book)
+    monkeypatch.setenv("PYTHONPATH", "/tmp/.mount_qtdv/usr/app")
+    open_in_default_program(book)
+    first, second = (kwargs["env"] for _, kwargs in popen.calls)
+    assert first["PYTHONPATH"] == "/home/me/lib"  # the user's own entry is kept
+    assert "PYTHONPATH" not in second and "APPDIR" not in second

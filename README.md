@@ -17,7 +17,19 @@ data and a statistical profile of it. It never changes your files.
 | Old Excel | `.xls` | yes | no |
 | LibreOffice Calc | `.ods` | yes (names only) | no |
 
-## Install and run
+## Run it without installing anything
+
+Download the file for your system, or build it yourself (see [packaging/README.md](packaging/README.md)).
+You do not need Python.
+
+- **Windows:** extract `qtdv-<version>-windows-x64.zip`, open a terminal in that folder and run
+  `.\qtdv.exe C:\some\folder`. You can also drag a folder onto `qtdv.exe`. Keep the files together.
+  Windows may warn that the publisher is unknown, because the program is not signed.
+- **Linux:** extract `qtdv-<version>-linux-x86_64.tar.gz` and run `./qtdv /some/folder` in the new folder.
+- **Linux, one file:** `chmod +x qtdv-<version>-x86_64.AppImage`, then run it. It needs FUSE; if it complains
+  about FUSE, use the `.tar.gz`.
+
+## Install and run from the source
 
 From this folder:
 
@@ -116,8 +128,10 @@ statistics are correct.
 
 ## Good to know
 
-- ID-style CSV columns with leading zeros (ZIP codes, case numbers such as
-  `00123`) stay as text so the zeros are kept.
+- CSV columns that look like codes stay as text, so nothing is lost: leading zeros (`00123`),
+  a plus sign (`+15551234`) and codes such as `12E4`.
+- The totals row of an Excel Table is not shown when you pick the Table, because it is not data.
+  Pick the sheet to see it.
 - Columns with a blank or repeated header get a name such as `Unnamed: 2` or
   `name.1`.
 - Excel formulas show their last saved value.

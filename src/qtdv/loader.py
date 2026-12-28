@@ -19,7 +19,9 @@ from xml.etree import ElementTree as ET
 import pandas as pd
 
 LARGE_FILE_BYTES = 50 * 1024 * 1024
-_LEADING_ZERO = re.compile(r"^0\d")
+# Codes that would change if they became numbers: 00123, -0123, +15551234, 12E4
+_CODE = re.compile(r"\s*(?:[+-]?0\d|\+|\d+[eE]\d+\s*$)")
+_UTF16_MARKS = (b"\xff\xfe", b"\xfe\xff")  # the first two bytes of a UTF-16 file (Excel's "Unicode Text")
 _OLE_MAGIC = b"\xd0\xcf\x11\xe0"  # an .xlsx that starts like this is encrypted
 _XLSX_EXTS = (".xlsx", ".xlsm")
 _DELIMITERS = {".csv": ",", ".tsv": "\t"}  # plain-text table files and the character that separates their fields
@@ -29,6 +31,8 @@ _NS = {
     "m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
     "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
 }
+
+csv.field_size_limit(2**31 - 1)  # the default stops at 131,072 characters in one value; this is the most Windows allows
 
 
 class LoaderError(Exception):
@@ -70,12 +74,12 @@ def clean_columns(df: pd.DataFrame) -> pd.DataFrame:
 def _infer_types(df: pd.DataFrame) -> pd.DataFrame:
     """Turn all-text CSV columns into numbers when that is safe.
 
-    A column stays text if any value starts with 0 followed by a digit
-    (``00123``), so ZIP codes and case numbers keep their leading zeros.
+    A column stays text if any value looks like a code that a number would change:
+    a leading zero (``00123``), a plus sign (``+15551234``) or ``12E4``.
     """
     for col in df.columns:
         values = df[col].dropna()
-        if values.empty or values.str.match(_LEADING_ZERO).any():
+        if values.empty or values.str.match(_CODE).any():
             continue
         if values.str.fullmatch(_LONG_DIGITS).any():
             continue
@@ -89,7 +93,9 @@ def _read_csv(path: Path) -> pd.DataFrame:
     """Read a .csv or .tsv file (the extension picks the separator)."""
     sep = _DELIMITERS[path.suffix.lower()]
     last_error: Exception | None = None
-    for encoding in ("utf-8-sig", "cp1252", "latin-1"):
+    with open(path, "rb") as handle:
+        utf16 = handle.read(2) in _UTF16_MARKS
+    for encoding in ("utf-16",) if utf16 else ("utf-8-sig", "cp1252", "latin-1"):
         try:
             with warnings.catch_warnings(record=True) as caught:
                 # pandas only warns (it prints over the terminal screen) when it drops extra fields on the
@@ -122,8 +128,10 @@ def _read_csv_cutting_extra_fields(path: Path, encoding: str, sep: str) -> pd.Da
     """
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", pd.errors.ParserWarning)  # the cut is reported through the notes instead
-        df = _infer_types(pd.read_csv(path, dtype=str, encoding=encoding, index_col=False, engine="python", sep=sep))
-    width = len(df.columns)
+        options = {"dtype": str, "encoding": encoding, "index_col": False, "engine": "python", "sep": sep}
+        width = len(pd.read_csv(path, nrows=0, **options).columns)
+        # pandas 3.1 stops at a long row unless it is told what to do with it; 3.0 cut the row by itself.
+        df = _infer_types(pd.read_csv(path, on_bad_lines=lambda fields: fields[:width], **options))
     with open(path, newline="", encoding=encoding) as handle:
         reader = csv.reader(handle, delimiter=sep)
         long_rows = [(reader.line_num, len(row)) for row in reader if len(row) > width]
@@ -214,20 +222,34 @@ def _resolve(base_dir: str, target: str) -> str:
     return posixpath.normpath(posixpath.join(base_dir, target))
 
 
-def _xlsx_layout(path: Path) -> list[tuple[str, str | None, dict[str, str]]]:
+@dataclass(frozen=True)
+class _TableInfo:
+    """A named Table: its range, how many header and totals rows that includes, and its column names."""
+
+    ref: str
+    header_rows: int
+    totals_rows: int
+    columns: tuple[str, ...]
+
+
+def _xlsx_layout(path: Path) -> list[tuple[str, str | None, dict[str, _TableInfo]]]:
     """Read sheet names, used range and named Tables straight from the zip.
 
     No cell data is loaded, so this is fast even for large workbooks. Returns
-    ``(sheet name, used-range text or None, {table name: table range})`` per sheet.
+    ``(sheet name, used-range text or None, {table name: _TableInfo})`` per sheet.
+    Tabs that hold only a chart are left out: they have no cells.
     """
     from openpyxl.utils.cell import range_boundaries  # noqa: F401  (validates the import early)
 
     layout = []
     with zipfile.ZipFile(path) as archive:
         workbook = ET.fromstring(archive.read("xl/workbook.xml"))
-        rels = {r.get("Id"): r.get("Target") for r in ET.fromstring(archive.read("xl/_rels/workbook.xml.rels"))}
+        rels = {r.get("Id"): r for r in ET.fromstring(archive.read("xl/_rels/workbook.xml.rels"))}
         for sheet in workbook.find("m:sheets", _NS):
-            sheet_path = _resolve("xl", rels[sheet.get(f"{{{_NS['r']}}}id")])
+            link = rels[sheet.get(f"{{{_NS['r']}}}id")]
+            if link.get("Type", "").endswith("/chartsheet"):
+                continue
+            sheet_path = _resolve("xl", link.get("Target"))
             head = archive.read(sheet_path) if archive.getinfo(sheet_path).file_size <= 65536 else None
             if head is None:
                 with archive.open(sheet_path) as handle:
@@ -236,13 +258,18 @@ def _xlsx_layout(path: Path) -> list[tuple[str, str | None, dict[str, str]]]:
             ref = match.group(1).decode() if match else None
             if ref and re.fullmatch(r"([A-Z]+\d+)(:\1)?", ref) and not re.search(rb"<c[ >]", head):
                 ref = ""  # a single-cell range with no cell inside: an empty sheet
-            tables: dict[str, str] = {}
+            tables: dict[str, _TableInfo] = {}
             rels_path = posixpath.join(posixpath.dirname(sheet_path), "_rels", posixpath.basename(sheet_path) + ".rels")
             if rels_path in archive.namelist():
                 for rel in ET.fromstring(archive.read(rels_path)):
                     if rel.get("Type", "").endswith("/table"):
                         table = ET.fromstring(archive.read(_resolve(posixpath.dirname(sheet_path), rel.get("Target"))))
-                        tables[table.get("displayName") or table.get("name")] = table.get("ref")
+                        tables[table.get("displayName") or table.get("name")] = _TableInfo(
+                            ref=table.get("ref"),
+                            header_rows=int(table.get("headerRowCount", 1)),
+                            totals_rows=int(table.get("totalsRowCount", 0)),
+                            columns=tuple(c.get("name") for c in table.findall("m:tableColumns/m:tableColumn", _NS)),
+                        )
             layout.append((sheet.get("name"), ref, tables))
     return layout
 
@@ -285,10 +312,11 @@ def _read_xlsx_table(path: Path, sheet: str | None, table: str) -> pd.DataFrame:
 
     layout = _xlsx_layout(path)
     sheet_name = sheet or layout[0][0]
-    ref = next((tables[table] for name, _, tables in layout if name == sheet_name and table in tables), None)
-    if ref is None:
+    info = next((tables[table] for name, _, tables in layout if name == sheet_name and table in tables), None)
+    if info is None:
         raise LoaderError(f"Table '{table}' not found on sheet '{sheet_name}'")
-    min_col, min_row, max_col, max_row = range_boundaries(ref)
+    min_col, min_row, max_col, max_row = range_boundaries(info.ref)
+    max_row -= info.totals_rows  # the totals row is a summary, not data
     workbook = load_workbook(path, data_only=True, read_only=True)
     try:
         rows = list(
@@ -298,6 +326,8 @@ def _read_xlsx_table(path: Path, sheet: str | None, table: str) -> pd.DataFrame:
         )
     finally:
         workbook.close()
+    if not info.header_rows:
+        return pd.DataFrame(rows, columns=list(info.columns)).infer_objects()
     if not rows:
         return pd.DataFrame()
     return pd.DataFrame(rows[1:], columns=list(rows[0])).infer_objects()

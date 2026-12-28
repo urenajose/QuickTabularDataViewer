@@ -3,6 +3,11 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
+# Portable builds (made by the scripts in packaging/)
+/build/
+/dist/
+/logs/
+
 # Local terminal captures (personal shell output, not part of the project)
 terminal screen output/
 

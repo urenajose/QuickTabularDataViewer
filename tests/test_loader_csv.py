@@ -148,3 +148,34 @@ def test_tsv_row_with_an_extra_field_is_cut_and_reported(tmp_path):
     assert df.shape == (2, 2)
     assert df.attrs["notes"] == ["line 3: 3 fields instead of 2, extra values cut"]
     assert "1 row had extra fields" in df.attrs["summary"][0]
+
+
+def test_long_row_after_a_quoted_line_break_loads(tmp_path):  # pandas 3.1 refused this file
+    df = load_table(write(tmp_path / "q.csv", 'a,b\n"x\ny",2\n1,2,3\n'))
+    assert df.values.tolist() == [["x\ny", 2], ["1", 2]]
+
+
+@pytest.mark.parametrize("encoding", ["utf-16", "utf-16-le", "utf-16-be"])
+def test_utf16_with_a_byte_order_mark_is_read(tmp_path, encoding):  # Excel's "Unicode Text"
+    path = tmp_path / "u.tsv"
+    mark = "" if encoding == "utf-16" else "\ufeff"  # "utf-16" writes the mark by itself
+    path.write_bytes(f"{mark}name\tn\ncafé\t1\nBo\t2\t3\n".encode(encoding))
+    df = load_table(path)
+    assert df.columns.tolist() == ["name", "n"]
+    assert df.values.tolist() == [["café", 1], ["Bo", 2]]
+
+
+@pytest.mark.parametrize("code", ["12E4", "+15551234", "-0123", " 0123"])
+def test_codes_that_a_number_would_change_stay_text(tmp_path, code):
+    df = load_table(write(tmp_path / "c.csv", f"code,n\n{code},1\n{code},2\n"))
+    assert df["code"].tolist() == [code, code]
+
+
+def test_real_numbers_still_become_numbers(tmp_path):
+    df = load_table(write(tmp_path / "n.csv", "a,b,c\n-1.5,1.5e3,0\n0.25,1E+05,-0.5\n"))
+    assert df.values.tolist() == [[-1.5, 1500.0, 0.0], [0.25, 100000.0, -0.5]]
+
+
+def test_a_very_long_value_does_not_stop_a_file_with_a_long_row(tmp_path):
+    df = load_table(write(tmp_path / "big.csv", "a,b\n1,2\n" + "x" * 200_000 + ",2,3\n"))
+    assert len(df.loc[1, "a"]) == 200_000
