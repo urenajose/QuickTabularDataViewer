@@ -23,7 +23,8 @@ Download the file for your system, or build it yourself (see [packaging/README.m
 You do not need Python.
 
 - **Windows:** extract `qtdv-<version>-windows-x64.zip`, open a terminal in that folder and run
-  `.\qtdv.exe C:\some\folder`. You can also drag a folder onto `qtdv.exe`. Keep the files together.
+  `.\qtdv.exe C:\some\folder`. You can also drag a folder onto `qtdv.exe`, or
+  double-click it and press `b` to browse to a folder. Keep the files together.
   Windows may warn that the publisher is unknown, because the program is not signed.
 - **Linux:** extract `qtdv-<version>-linux-x86_64.tar.gz` and run `./qtdv /some/folder` in the new folder.
 - **Linux, one file:** `chmod +x qtdv-<version>-x86_64.AppImage`, then run it. It needs FUSE; if it complains
@@ -92,6 +93,7 @@ so on. The selected file's full path and level also show in the header.
 | Key | What it does |
 |-----|--------------|
 | `Enter` | Preview the highlighted file, or load the highlighted sheet / Table in the sheet list. The Files panel reminds you in its bottom border. |
+| `b` | Browse folders: a tree of the folders and the table files in them. `Enter` opens the folder or file, `Space` shows what is inside, `Backspace` goes up one level, `d` goes to the next drive (Windows), `Esc` cancels. You can also type or paste a path in the box at the top (`Shift+Tab` goes there). |
 | `/` | Go to the search box (name contains the text, any case) |
 | `t` | Cycle the file type filter: all, csv, tsv, xlsx, xls, ods |
 | `d` | Go to the date boxes (`From` and `To`, as `YYYY-MM-DD`) |
@@ -124,7 +126,8 @@ statistics are correct.
 | File in use, try again | The file is open or locked (common with Excel and OneDrive) |
 | Workbook is password-protected and cannot be read | Remove the password first |
 | Cannot read ... | The file is damaged or not really that type |
-| No files match | The filters hide every file, or the folder has none |
+| No supported files in this folder | The folder has no table files. Press `b` to browse to another one, or start with `-r 1` to include subfolders |
+| No files match the filters | The search box, the dates or the type hide every file |
 
 ## Good to know
 
@@ -146,6 +149,15 @@ statistics are correct.
 See [src/qtdv/README.md](src/qtdv/README.md) for what each module does,
 [tests/README.md](tests/README.md) for how to run the tests, and
 [docs/README.md](docs/README.md) for the design and plan.
+
+## Built with
+
+Designed and directed by Jose Urena, with help from an AI assistant:
+
+- **Claude** (Anthropic): code, tests and documentation.
+
+The portable builds are made with [BeeWare Briefcase](https://briefcase.beeware.org/). The screen uses
+[Textual](https://textual.textualize.io/), and [pandas](https://pandas.pydata.org/) reads the files.
 
 ## Roadmap
 

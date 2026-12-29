@@ -6,7 +6,7 @@ from textual.widgets import DataTable, Input, Static
 from qtdv.ui import app as app_module
 from qtdv.scanner import ALL_LEVELS
 from qtdv.ui.app import QtdvApp
-from qtdv.ui.screens import ColumnPicker, ConfirmLargeFile
+from qtdv.ui.screens import ColumnPicker, ConfirmLargeFile, ViewChoice
 
 
 def run(scenario):
@@ -199,7 +199,7 @@ def test_column_picker_limits_preview_columns(tmp_path):
             await pilot.press("c")
             await pilot.pause()
             assert isinstance(app.screen, ColumnPicker)
-            app.screen.dismiss(["b", "d"])
+            app.screen.dismiss(ViewChoice(["b", "d"], 10, 10))
             await pilot.pause()
             assert app.selected_columns == ["b", "d"]
 
@@ -219,7 +219,7 @@ def test_column_picker_empty_result_resets_to_default(tmp_path):
             app.selected_columns = ["a"]
             await pilot.press("c")
             await pilot.pause()
-            app.screen.dismiss([])
+            app.screen.dismiss(ViewChoice([], 10, 10))
             await pilot.pause()
             assert app.selected_columns is None
 
@@ -388,7 +388,7 @@ def test_picker_result_with_unknown_columns_is_ignored(tmp_path):  # review #4
             await settle(app, pilot)
             await pilot.press("c")
             await pilot.pause()
-            app.screen.dismiss(["not-a-column"])
+            app.screen.dismiss(ViewChoice(["not-a-column"], 10, 10))
             await pilot.pause()
             assert app.selected_columns is None
 
@@ -1247,5 +1247,100 @@ def test_footer_labels_p_as_preview_slash_file(tmp_path):
         async with app.run_test(size=(160, 50)) as pilot:
             await settle(app, pilot)
             assert app.active_bindings["p"].binding.description == "Preview / File"
+
+    run(scenario)
+
+
+def _open_wide_file(tmp_path, rows=48):
+    body = "\n".join(f"{i},{i * 2}" for i in range(rows))
+    (tmp_path / "rows.csv").write_text("a,b\n" + body + "\n")
+
+
+async def _open_picker(app, pilot):
+    await settle(app, pilot)
+    app.query_one("#files", DataTable).focus()
+    await pilot.press("enter")
+    await settle(app, pilot)
+    await pilot.press("c")
+    await pilot.pause()
+    assert isinstance(app.screen, ColumnPicker)
+
+
+def test_row_picker_starts_with_the_current_values(tmp_path):
+    _open_wide_file(tmp_path)
+
+    async def scenario():
+        app = QtdvApp(tmp_path, depth=0)
+        async with app.run_test(size=(160, 50)) as pilot:
+            await _open_picker(app, pilot)
+            assert app.screen.query_one("#head-rows", Input).value == "10"
+            assert app.screen.query_one("#tail-rows", Input).value == "10"
+
+    run(scenario)
+
+
+def test_row_counts_typed_in_the_picker_are_applied(tmp_path):
+    _open_wide_file(tmp_path)
+
+    async def scenario():
+        app = QtdvApp(tmp_path, depth=0)
+        async with app.run_test(size=(160, 50)) as pilot:
+            await _open_picker(app, pilot)
+            app.screen.query_one("#head-rows", Input).value = "3"
+            app.screen.query_one("#tail-rows", Input).value = "max"
+            app.screen.query_one("#tail-rows", Input).focus()
+            await pilot.press("enter")  # Enter in a box applies, like in the list
+            await pilot.pause()
+            assert not isinstance(app.screen, ColumnPicker)
+            assert (app.head_rows, app.tail_rows) == (3, 997)
+
+    run(scenario)
+
+
+def test_bad_row_counts_keep_the_picker_open_with_a_message(tmp_path):
+    _open_wide_file(tmp_path)
+
+    async def scenario():
+        app = QtdvApp(tmp_path, depth=0)
+        async with app.run_test(size=(160, 50)) as pilot:
+            await _open_picker(app, pilot)
+            app.screen.query_one("#head-rows", Input).value = "abc"
+            app.screen.query_one("#head-rows", Input).focus()
+            await pilot.press("enter")
+            await pilot.pause()
+            assert isinstance(app.screen, ColumnPicker)
+            assert "number" in str(app.screen.query_one("#picker-error").render()).lower()
+            assert (app.head_rows, app.tail_rows) == (10, 10)
+
+    run(scenario)
+
+
+def test_escape_keeps_the_old_row_counts(tmp_path):
+    _open_wide_file(tmp_path)
+
+    async def scenario():
+        app = QtdvApp(tmp_path, depth=0)
+        async with app.run_test(size=(160, 50)) as pilot:
+            await _open_picker(app, pilot)
+            app.screen.query_one("#head-rows", Input).value = "3"
+            await pilot.press("escape")
+            await pilot.pause()
+            assert (app.head_rows, app.tail_rows) == (10, 10)
+
+    run(scenario)
+
+
+def test_row_counts_go_back_to_10_when_another_file_is_opened(tmp_path):
+    _open_wide_file(tmp_path)
+    (tmp_path / "other.csv").write_text("a\n1\n")
+
+    async def scenario():
+        app = QtdvApp(tmp_path, depth=0)
+        async with app.run_test(size=(160, 50)) as pilot:
+            await settle(app, pilot)
+            app.head_rows, app.tail_rows = 3, 4
+            app._load_target(app.shown_files[0], None, None)
+            await settle(app, pilot)
+            assert (app.head_rows, app.tail_rows) == (10, 10)
 
     run(scenario)

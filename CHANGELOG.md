@@ -12,6 +12,10 @@ Format: https://keepachangelog.com/en/1.0.0/
 
 ### Added
 
+- `b` opens a folder navigator: a tree of the folders and the table files in them. Choose another folder or file
+  without leaving qtdv, go up a level, change drive, or type a path.
+- A folder without table files now says `No supported files in this folder` and what to do next. When the filters
+  hide every file, the message says that instead.
 - Portable builds that need no installation: a Windows ZIP, a Linux `.tar.gz` and a Linux AppImage, made with
   BeeWare Briefcase. See `packaging/README.md`.
 - `qtdv --version`, and `python -m qtdv`.
@@ -26,6 +30,7 @@ Format: https://keepachangelog.com/en/1.0.0/
 
 ### Changed
 
+- The title always shows the full folder path. It used to show only `.` when qtdv started without a folder.
 - CSV columns with a plus sign (`+15551234`) or codes such as `12E4` stay text. They used to become `15551234`
   and `120000`.
 - `textual-dev` is now a development dependency, and pandas is limited to versions before 4.

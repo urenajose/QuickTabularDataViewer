@@ -16,6 +16,12 @@ ALL_LEVELS = sys.maxsize  # a depth that means "every subfolder level"
 SUPPORTED_EXTENSIONS = frozenset({".csv", ".tsv", ".xlsx", ".xlsm", ".xls", ".ods"})
 
 
+
+def is_supported(path: Path) -> bool:
+    """True for a table file qtdv can read. Excel's lock files (``~$name.xlsx``) are not tables."""
+    return path.suffix.lower() in SUPPORTED_EXTENSIONS and not path.name.startswith("~$")
+
+
 @dataclass(frozen=True)
 class FileRecord:
     """One file found by the scanner."""
@@ -59,8 +65,7 @@ def scan(folder: Path | str, depth: int = 0) -> list[FileRecord]:
                     if level < depth:
                         walk(entry, level + 1)
                     continue
-                ext = entry.suffix.lower()
-                if ext not in SUPPORTED_EXTENSIONS or entry.name.startswith("~$"):
+                if not is_supported(entry):
                     continue
                 stat = entry.stat()
             except OSError:
@@ -74,7 +79,7 @@ def scan(folder: Path | str, depth: int = 0) -> list[FileRecord]:
                     rel_dir=rel,
                     size=stat.st_size,
                     modified=datetime.fromtimestamp(stat.st_mtime),
-                    ext=ext,
+                    ext=entry.suffix.lower(),
                 )
             )
 

@@ -18,10 +18,10 @@ from textual.widgets.option_list import Option
 
 from qtdv.loader import LoaderError, SheetInfo, is_large, list_sheets, load_table
 from qtdv.opener import OpenError, open_in_default_program
-from qtdv.profiler import Profile, build_preview, profile
+from qtdv.profiler import DEFAULT_PREVIEW_ROWS, Profile, build_preview, profile
 from qtdv.scanner import ALL_LEVELS, FileRecord, filter_files, parse_date, scan
 from qtdv.ui.render import render_preview, render_profile
-from qtdv.ui.screens import ColumnPicker, ConfirmLargeFile
+from qtdv.ui.screens import ColumnPicker, ConfirmLargeFile, ViewChoice
 
 # (label, extensions) in the order the ``t`` key cycles through them
 TYPE_CHOICES: list[tuple[str, frozenset[str] | None]] = [
@@ -99,6 +99,8 @@ class QtdvApp(App):
         self.df: pd.DataFrame | None = None
         self.profile_result: Profile | None = None
         self.selected_columns: list[str] | None = None
+        self.head_rows = DEFAULT_PREVIEW_ROWS  # Preview rows from the top ...
+        self.tail_rows = DEFAULT_PREVIEW_ROWS  # ... and from the bottom; reset with the column choice
         self.status_message = ""
         self._token = 0  # bumped on every new selection so old results can be ignored
 
@@ -293,7 +295,7 @@ class QtdvApp(App):
         self._restyle_rows(previous)
         self.df = None
         self.profile_result = None
-        self.selected_columns = None
+        self._reset_view_choice()
         self.sheets = []
         self.sub_title = str(self.folder)
         self._set_sheets_visible(False)
@@ -380,18 +382,19 @@ class QtdvApp(App):
     def action_pick_columns(self) -> None:
         if self.df is None:
             return
-        shown = build_preview(self.df, 10, self._columns_that_fit(), self.selected_columns).head.columns
+        shown = self._preview().head.columns
         names = [str(c) for c in self.df.columns]
 
-        def after(chosen: list[str] | None) -> None:
-            if chosen is None or self.df is None:
+        def after(choice: ViewChoice | None) -> None:
+            if choice is None or self.df is None:
                 return
-            if not set(chosen) <= {str(c) for c in self.df.columns}:
+            if not set(choice.columns) <= {str(c) for c in self.df.columns}:
                 return  # the table changed while the picker was open
-            self.selected_columns = chosen or None
+            self.selected_columns = choice.columns or None
+            self.head_rows, self.tail_rows = choice.head_rows, choice.tail_rows
             self._render_views()
 
-        self.push_screen(ColumnPicker(names, set(shown)), after)
+        self.push_screen(ColumnPicker(names, set(shown), self.head_rows, self.tail_rows), after)
 
     # ----------------------------------------------------------- open a file
     def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
@@ -418,7 +421,7 @@ class QtdvApp(App):
         self._restyle_rows(previous, record)
         self.df = None
         self.profile_result = None
-        self.selected_columns = None
+        self._reset_view_choice()
         self.sheets = []
         self.sub_title = f"{record.path}  ·  Lvl {record.level}"
         self._set_sheets_visible(False)
@@ -485,7 +488,7 @@ class QtdvApp(App):
     def _load_target(self, record: FileRecord, sheet: str | None, table: str | None) -> None:
         self.df = None  # the old table is no longer current
         self.profile_result = None
-        self.selected_columns = None
+        self._reset_view_choice()
         self._show_preview(Text("Loading…", style="dim"))
         self._load_table(self._token, record, sheet, table)
 
@@ -517,13 +520,23 @@ class QtdvApp(App):
             return  # an older selection finished late; ignore it
         self.df = df
         self.profile_result = result
-        self.selected_columns = None
+        self._reset_view_choice()
         self._render_views()
         where = f" › {sheet}" if sheet else ""
         where += f" › {table}" if table else ""
         # the status line gets the short summary; the detail for each bad row is shown above the Preview
         notes = "".join(f" · ⚠ {note}" for note in df.attrs.get("summary") or df.attrs.get("notes", []))
         self._set_status(f"{record.name}{where} · {len(df):,} rows{notes}")
+
+    def _reset_view_choice(self) -> None:
+        """Back to the default view: every column that fits, 10 head rows and 10 tail rows."""
+        self.selected_columns = None
+        self.head_rows = DEFAULT_PREVIEW_ROWS
+        self.tail_rows = DEFAULT_PREVIEW_ROWS
+
+    def _preview(self):
+        assert self.df is not None
+        return build_preview(self.df, self.head_rows, self._columns_that_fit(), self.selected_columns, self.tail_rows)
 
     def _columns_that_fit(self) -> int:
         return columns_that_fit(self.query_one("#preview-box").size.width or 80)
@@ -544,7 +557,7 @@ class QtdvApp(App):
         if self.df is None or self.profile_result is None:
             return
         try:
-            preview = build_preview(self.df, 10, self._columns_that_fit(), self.selected_columns)
+            preview = self._preview()
             shown = render_preview(preview)
             notes = [Text(f"⚠ {note}", style="yellow") for note in self.df.attrs.get("notes", [])]
             self._show_preview(Group(*notes, shown) if notes else shown, scroll=True)

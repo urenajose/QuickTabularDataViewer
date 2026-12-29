@@ -70,7 +70,13 @@ OPEN the app on that folder</pre></div></section>
             REMEMBER its path, level, size and modified date
     SKIP anything that cannot be read
 
-FILTER the list by name, type and date range as you type   <i># no disk access</i></pre></div></section>
+FILTER the list by name, type and date range as you type   <i># no disk access</i>
+IF the folder has no table files: SAY so, and suggest b or -r 1
+
+WHEN b is pressed
+    SHOW a tree of folders and table files
+    IF a folder is chosen: CLOSE the open file, then FIND files there
+    IF a file is chosen: GO to its folder and open it</pre></div></section>
 
 <section style="--line:var(--red)"><h2>Pick a file</h2><small><code>ui/app.py</code></small>
 <div class="box"><pre>WHEN Enter is pressed on a file

@@ -29,6 +29,11 @@ ColumnPicker { align: center middle; }
 #picker-rows Input { width: 12; margin-right: 2; }
 #picker-error { height: 1; }
 
+FolderPicker { align: center middle; }
+#folders { width: 80%; max-width: 100; height: 80%; padding: 1 2; border: thick $primary; background: $surface; }
+#folder-tree { height: 1fr; }
+#folder-error { height: auto; }
+
 /* Narrow window (few columns): the Profile hides. The right-hand column stays only while a workbook is open,
    so its Sheets / Tables list can still be used. i shows the Profile full screen. */
 #main.narrow #profile-box { display: none; }

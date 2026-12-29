@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -19,9 +20,9 @@ from textual.widgets.option_list import Option
 from qtdv.loader import LoaderError, SheetInfo, is_large, list_sheets, load_table
 from qtdv.opener import OpenError, open_in_default_program
 from qtdv.profiler import DEFAULT_PREVIEW_ROWS, Profile, build_preview, profile
-from qtdv.scanner import ALL_LEVELS, FileRecord, filter_files, parse_date, scan
+from qtdv.scanner import ALL_LEVELS, SUPPORTED_EXTENSIONS, FileRecord, filter_files, parse_date, scan
 from qtdv.ui.render import render_preview, render_profile
-from qtdv.ui.screens import ColumnPicker, ConfirmLargeFile, ViewChoice
+from qtdv.ui.screens import ColumnPicker, ConfirmLargeFile, FolderPicker, ViewChoice
 
 # (label, extensions) in the order the ``t`` key cycles through them
 TYPE_CHOICES: list[tuple[str, frozenset[str] | None]] = [
@@ -42,6 +43,12 @@ OPENED_STYLE = "black on #b7e4c7"  # light green tint for the file that is open
 NARROW_BELOW_COLUMNS = 100  # a window with fewer columns hides the Profile (i shows it full screen)
 SHORT_BELOW_ROWS = 28  # a window with fewer rows hides the Preview (p shows it full screen)
 FILES_HINT = "Enter: preview file"  # shown in the bottom border of the Files panel
+SELECT_PROMPT = "Select a file and press Enter"
+FILTERED_PROMPT = "The filters hide every file. Clear the search box and the dates, or press t to change the type."
+EMPTY_PROMPT = (
+    f"No supported files in this folder.\n\nqtdv opens: {', '.join(sorted(SUPPORTED_EXTENSIONS))}\n\n"
+    "Press b to browse to another folder, or start qtdv with -r 1 to include one level of subfolders."
+)
 COLUMN_WIDTH = 10  # rough width of one preview column, used to pick how many fit
 
 
@@ -66,6 +73,7 @@ class QtdvApp(App):
     TITLE = "Quick Tabular Data Viewer"
     CSS_PATH = "qtdv.tcss"
     BINDINGS = [
+        ("b", "browse", "Folders"),
         ("slash", "focus_search", "Search"),
         ("d", "focus_dates", "Dates"),
         ("t", "cycle_type", "Type"),
@@ -86,7 +94,8 @@ class QtdvApp(App):
 
     def __init__(self, folder: Path, depth: int = 0) -> None:
         super().__init__()
-        self.folder = Path(folder)
+        self.folder = Path(os.path.abspath(folder))  # absolute, so the title never shows just "."
+        self._open_next: Path | None = None  # a file chosen in the folder navigator, opened after the scan
         self.depth = depth
         self.records: list[FileRecord] = []
         self.shown_files: list[FileRecord] = []
@@ -120,7 +129,7 @@ class QtdvApp(App):
                         yield Static("", id="profile")
                     yield OptionList(id="sheets")
             with ScrollableContainer(id="preview-box"):
-                yield Static("Select a file and press Enter", id="preview")
+                yield Static(SELECT_PROMPT, id="preview")
         yield Static("", id="status")
         yield Footer()
 
@@ -138,16 +147,50 @@ class QtdvApp(App):
     @work(thread=True, exclusive=True, group="scan")
     def rescan(self) -> None:
         """Read the disk again (runs in the background)."""
+        folder = self.folder
         try:
-            records = scan(self.folder, self.depth)
+            records = scan(folder, self.depth)
         except (OSError, ValueError) as exc:
             self.call_from_thread(self._set_status, f"Cannot scan folder: {exc}")
             return
-        self.call_from_thread(self._set_records, records)
+        self.call_from_thread(self._set_records, folder, records)
 
-    def _set_records(self, records: list[FileRecord]) -> None:
+    def _set_records(self, folder: Path, records: list[FileRecord]) -> None:
+        if folder != self.folder:
+            return  # a slow scan of the previous folder finished late; ignore it
         self.records = records
         self.apply_filters()
+        wanted, self._open_next = self._open_next, None
+        record = next((r for r in records if r.path == wanted), None)
+        if record is not None:
+            self.open_file(record)
+
+    # --------------------------------------------------------------- folders
+    def action_browse(self) -> None:
+        """Open the folder navigator."""
+
+        def after(choice: Path | None) -> None:
+            if choice is None:
+                return
+            if choice.is_dir():
+                self.change_folder(choice)
+            else:
+                self.change_folder(choice.parent, open_file=choice)
+
+        self.push_screen(FolderPicker(self.folder), after)
+
+    def change_folder(self, folder: Path, open_file: Path | None = None) -> None:
+        """Show another folder (same depth and filters), and then open one of its files if asked."""
+        self._close_file()
+        self.folder = folder
+        self.sub_title = str(folder)
+        self._open_next = open_file
+        self.records = []
+        self.apply_filters()
+        self._show_preview(Text("Scanning…", style="dim"))
+        self._set_status("Scanning…")
+        self.query_one("#files", DataTable).focus()
+        self.rescan()
 
     # ------------------------------------------------------------- filtering
     def _read_date(self, selector: str):
@@ -177,9 +220,16 @@ class QtdvApp(App):
     def _set_files_status(self) -> None:
         depth = "all" if self.depth >= ALL_LEVELS else self.depth
         if self.shown_files:
+            prompt = SELECT_PROMPT
             self._set_status(f"{len(self.shown_files)} of {len(self.records)} files · depth {depth}")
+        elif self.records:
+            prompt = FILTERED_PROMPT
+            self._set_status(f"No files match the filters (0 of {len(self.records)} files)")
         else:
-            self._set_status("No files match")
+            prompt = EMPTY_PROMPT
+            self._set_status(f"No supported files in this folder · depth {depth} · b: browse folders")
+        if self.current is None:
+            self._show_preview(Text(prompt))
 
     @staticmethod
     def _row_values(rec: FileRecord, opened: bool) -> list[str]:
@@ -300,7 +350,6 @@ class QtdvApp(App):
         self.sub_title = str(self.folder)
         self._set_sheets_visible(False)
         self.query_one("#profile", Static).update("")
-        self._show_preview(Text("Select a file and press Enter"))
         self._set_files_status()
 
     def action_cycle_type(self) -> None:
