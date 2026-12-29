@@ -8,6 +8,10 @@ __pycache__/
 /dist/
 /logs/
 
+# Local backups and planning notes (kept on the computer, not part of the project)
+working_version_tested.*
+/docs/superpowers/
+
 # Local terminal captures (personal shell output, not part of the project)
 terminal screen output/
 

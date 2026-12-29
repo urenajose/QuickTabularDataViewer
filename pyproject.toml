@@ -24,6 +24,9 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-name = "qtdv"
+# Keep local backups and the folder notes out of the package.
+source-exclude = ["working_version_tested.*"]
+wheel-exclude = ["working_version_tested.*", "README.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -5,6 +5,11 @@ Format: https://keepachangelog.com/en/1.0.0/
 
 ## [Unreleased]
 
+### Removed
+
+- Backup copies (`working_version_tested.*`) and internal planning notes are no longer in the repository or the
+  Python package.
+
 ## [0.1.0] - 2026-12-29
 
 First public release.
