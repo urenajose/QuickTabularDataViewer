@@ -19,17 +19,94 @@ data and a statistical profile of it. It never changes your files.
 
 ## Run it without installing anything
 
-Download the file for your system from the
-[Releases page](https://github.com/urenajose/QuickTabularDataViewer/releases), or build it yourself (see [packaging/README.md](packaging/README.md)).
-You do not need Python.
+You do not need Python or an installer: download one file, extract it and run it. Get it from the
+[Releases page](https://github.com/urenajose/QuickTabularDataViewer/releases) in your browser, or use the
+commands below. They are for version 0.1.0; change the number for a newer version.
+To build the files yourself, see [packaging/README.md](packaging/README.md).
 
-- **Windows:** extract `qtdv-<version>-windows-x64.zip`, open a terminal in that folder and run
-  `.\qtdv.exe C:\some\folder`. You can also drag a folder onto `qtdv.exe`, or
-  double-click it and press `b` to browse to a folder. Keep the files together.
-  Windows may warn that the publisher is unknown, because the program is not signed.
-- **Linux:** extract `qtdv-<version>-linux-x86_64.tar.gz` and run `./qtdv /some/folder` in the new folder.
-- **Linux, one file:** `chmod +x qtdv-<version>-x86_64.AppImage`, then run it. It needs FUSE; if it complains
-  about FUSE, use the `.tar.gz`.
+### Windows (64-bit)
+
+1. Open PowerShell in the folder where you want qtdv, then download and extract it:
+
+   ```powershell
+   Invoke-WebRequest https://github.com/urenajose/QuickTabularDataViewer/releases/download/v0.1.0/qtdv-0.1.0-windows-x64.zip -OutFile qtdv-0.1.0-windows-x64.zip
+   Expand-Archive qtdv-0.1.0-windows-x64.zip -DestinationPath .
+   ```
+
+2. Run it on a folder that has your files:
+
+   ```powershell
+   .\qtdv-0.1.0\qtdv.exe C:\some\folder
+   ```
+
+You can also double-click `qtdv.exe` and press `b` to browse to a folder, or drag a folder onto `qtdv.exe`.
+
+- Keep all the extracted files together. `qtdv.exe` does not work without them.
+- Windows may warn that the publisher is unknown, because the program is not signed. If you trust the download,
+  choose **More info**, then **Run anyway**.
+
+### Linux (64-bit)
+
+1. Download and extract it:
+
+   ```bash
+   curl -LO https://github.com/urenajose/QuickTabularDataViewer/releases/download/v0.1.0/qtdv-0.1.0-linux-x86_64.tar.gz
+   tar xzf qtdv-0.1.0-linux-x86_64.tar.gz
+   ```
+
+2. Run it on a folder that has your files:
+
+   ```bash
+   ./qtdv-0.1.0-linux-x86_64/qtdv /some/folder
+   ```
+
+**As one file (AppImage):** this one needs FUSE, which many Linux systems already have.
+
+```bash
+curl -LO https://github.com/urenajose/QuickTabularDataViewer/releases/download/v0.1.0/qtdv-0.1.0-x86_64.AppImage
+chmod +x qtdv-0.1.0-x86_64.AppImage
+./qtdv-0.1.0-x86_64.AppImage /some/folder
+```
+
+If it complains about FUSE, use the `.tar.gz`, or add `--appimage-extract-and-run` before the folder.
+
+### Linux inside Windows (WSL2)
+
+Follow the Linux steps in your WSL terminal. The `.tar.gz` is the easiest choice, because WSL often has no FUSE.
+
+- Your Windows drives are under `/mnt`: `C:\Users` is `/mnt/c/Users`.
+- WSL does not mount USB drives by itself. To mount drive `E:` until WSL restarts:
+
+  ```bash
+  sudo mkdir -p /mnt/e
+  sudo mount -t drvfs E: /mnt/e
+  ```
+
+- `o` (open in another program) needs a Linux program for that type of file.
+
+### Check a download (optional)
+
+Each release has `SHA256SUMS` files with the checksum of every download. If the checksums match, the file is
+complete and unchanged.
+
+- **Windows:** run this, and compare the result with the line in `SHA256SUMS-windows.txt` (capital letters do not
+  matter):
+
+  ```powershell
+  Get-FileHash qtdv-0.1.0-windows-x64.zip
+  ```
+
+- **Linux:** download `SHA256SUMS-linux.txt` to the same folder, then run this. It should say `OK`:
+
+  ```bash
+  sha256sum -c --ignore-missing SHA256SUMS-linux.txt
+  ```
+
+### Update or remove it
+
+- **Update:** download the new version, then delete the old folder. `qtdv --version` shows the version you have.
+- **Remove:** delete the extracted folder (or the AppImage) and the downloaded file. qtdv keeps no settings anywhere
+  else.
 
 ## Install and run from the source
 

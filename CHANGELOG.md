@@ -5,6 +5,11 @@ Format: https://keepachangelog.com/en/1.0.0/
 
 ## [Unreleased]
 
+### Changed
+
+- The README has step-by-step Windows, Linux and WSL2 instructions, and explains how to check a download, update
+  and remove qtdv.
+
 ### Removed
 
 - Backup copies (`working_version_tested.*`) and internal planning notes are no longer in the repository or the
