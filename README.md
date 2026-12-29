@@ -19,7 +19,8 @@ data and a statistical profile of it. It never changes your files.
 
 ## Run it without installing anything
 
-Download the file for your system, or build it yourself (see [packaging/README.md](packaging/README.md)).
+Download the file for your system from the
+[Releases page](https://github.com/urenajose/QuickTabularDataViewer/releases), or build it yourself (see [packaging/README.md](packaging/README.md)).
 You do not need Python.
 
 - **Windows:** extract `qtdv-<version>-windows-x64.zip`, open a terminal in that folder and run

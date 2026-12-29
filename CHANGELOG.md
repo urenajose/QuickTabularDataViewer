@@ -5,6 +5,10 @@ Format: https://keepachangelog.com/en/1.0.0/
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-29
+
+First public release.
+
 ### Removed
 
 - The `describe()` table and `Profile.describe`. The Profile panel keeps the row
@@ -124,7 +128,7 @@ Format: https://keepachangelog.com/en/1.0.0/
   row tint, so it is clear which file is open and which row the cursor is on.
 - The Preview and Profile panel titles show the opened file's name.
 
-## [0.1.0] - 2026-10-07
+## First working version - 2026-10-07 (not published)
 
 ### Added
 
